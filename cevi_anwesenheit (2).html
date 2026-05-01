@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Cevi Anwesenheit">
+<title>Cevi Anwesenheit</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif; background: #f2f2f7; color: #1c1c1e; min-height: 100vh; overflow-x: hidden; }
+.app { max-width: 430px; margin: 0 auto; background: #f2f2f7; min-height: 100vh; padding-bottom: 90px; }
+.header { background: #fff; padding: 16px 16px 12px; border-bottom: 0.5px solid rgba(0,0,0,0.15); position: sticky; top: 0; z-index: 20; }
+.header h1 { font-size: 20px; font-weight: 600; }
+.header .sub { font-size: 13px; color: #6e6e73; margin-top: 2px; }
+.tabs { display: flex; background: #fff; border-bottom: 0.5px solid rgba(0,0,0,0.12); position: sticky; top: 57px; z-index: 20; }
+.tab { flex: 1; padding: 10px 0; font-size: 12px; font-weight: 500; text-align: center; cursor: pointer; color: #6e6e73; border-bottom: 2px solid transparent; background: none; border-top: none; border-left: none; border-right: none; font-family: inherit; }
+.tab.active { color: #007aff; border-bottom-color: #007aff; }
+.section { padding: 16px; }
+.event-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.event-select { flex: 1; font-size: 15px; padding: 9px 10px; border: 0.5px solid rgba(0,0,0,0.2); border-radius: 10px; background: #fff; color: #1c1c1e; font-family: inherit; appearance: none; -webkit-appearance: none; }
+.btn-sm { font-size: 13px; padding: 9px 14px; border: 0.5px solid rgba(0,0,0,0.2); border-radius: 10px; background: #fff; color: #007aff; cursor: pointer; white-space: nowrap; font-family: inherit; font-weight: 500; }
+.btn-sm:active { opacity: 0.6; }
+.stats-row { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; margin-bottom: 14px; }
+.stat { background: #fff; border-radius: 12px; padding: 10px 4px; text-align: center; }
+.stat-val { font-size: 22px; font-weight: 600; }
+.stat-lbl { font-size: 10px; color: #6e6e73; margin-top: 2px; }
+.section-title { font-size: 12px; font-weight: 500; color: #6e6e73; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; margin-top: 4px; }
+.swipe-hint { font-size: 12px; color: #6e6e73; margin-bottom: 10px; background: #fff; border-radius: 10px; padding: 9px 14px; display: flex; justify-content: space-between; }
+.filter-row { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+.filter-btn { font-size: 12px; padding: 5px 12px; border-radius: 20px; border: 0.5px solid rgba(0,0,0,0.2); background: #fff; color: #6e6e73; cursor: pointer; font-family: inherit; white-space: nowrap; flex-shrink: 0; }
+.filter-btn.active { background: #007aff; color: #fff; border-color: #007aff; }
+.person-list { display: flex; flex-direction: column; gap: 6px; }
+.swipe-wrapper { position: relative; border-radius: 12px; overflow: hidden; height: 64px; flex-shrink: 0; }
+.swipe-bg-left  { position: absolute; inset: 0; background: #34c759; display: flex; align-items: center; padding-left: 22px; color: #fff; font-size: 22px; font-weight: 700; border-radius: 12px; opacity: 0; }
+.swipe-bg-right { position: absolute; inset: 0; background: #ff3b30; display: flex; align-items: center; justify-content: flex-end; padding-right: 22px; color: #fff; font-size: 22px; font-weight: 700; border-radius: 12px; opacity: 0; }
+.person-card { position: absolute; inset: 0; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 14px; background: #fff; border-radius: 12px; border: 1.5px solid transparent; touch-action: pan-y; will-change: transform; user-select: none; }
+.person-card.present { background: #f0fff4; border-color: #34c759; }
+.person-card.absent  { background: #fff5f5; border-color: #ff3b30; }
+.person-card.excused { background: #fffbf0; border-color: #ff9500; }
+.person-card.snap { transition: transform 0.22s cubic-bezier(.25,.46,.45,.94); }
+.avatar { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; flex-shrink: 0; background: #e5e5ea; color: #6e6e73; }
+.person-card.present .avatar { background: #d1f4dd; color: #1a7a3a; }
+.person-card.absent  .avatar { background: #ffd5d3; color: #c0392b; }
+.person-card.excused .avatar { background: #ffe8c0; color: #8a5000; }
+.person-name { flex: 1; font-size: 15px; color: #1c1c1e; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.person-card.present .person-name { color: #1a7a3a; }
+.person-card.absent  .person-name { color: #c0392b; }
+.person-card.excused .person-name { color: #8a5000; }
+.person-status { font-size: 17px; flex-shrink: 0; width: 22px; text-align: center; color: #c7c7cc; }
+.person-card.present .person-status { color: #34c759; }
+.person-card.absent  .person-status { color: #ff3b30; }
+.person-card.excused .person-status { color: #ff9500; }
+.busse-badge { font-size: 10px; padding: 2px 6px; border-radius: 20px; background: #ffd5d3; color: #c0392b; font-weight: 600; flex-shrink: 0; }
+.card-actions { display: flex; gap: 5px; flex-shrink: 0; }
+.act-btn { font-size: 11px; padding: 4px 7px; border: 0.5px solid rgba(0,0,0,0.15); border-radius: 8px; background: rgba(255,255,255,0.9); color: #6e6e73; cursor: pointer; font-family: inherit; white-space: nowrap; }
+.act-btn.abmeld { color: #ff9500; border-color: rgba(255,149,0,0.4); }
+.card-form { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+.card-form input { width: 100%; font-size: 15px; padding: 10px 12px; border: 0.5px solid rgba(0,0,0,0.2); border-radius: 10px; background: #f2f2f7; color: #1c1c1e; font-family: inherit; margin-bottom: 10px; }
+.card-form label { font-size: 13px; color: #6e6e73; display: block; margin-bottom: 4px; }
+.form-row { display: flex; gap: 10px; }
+.form-row > div { flex: 1; }
+.btn-primary { width: 100%; padding: 12px; background: #007aff; color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; }
+.btn-primary:active { opacity: 0.8; }
+.btn-danger { width: 100%; padding: 12px; background: #ff3b30; color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; margin-top: 10px; }
+.btn-export { width: 100%; padding: 12px; background: #34c759; color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; margin-bottom: 10px; }
+.overview-list { display: flex; flex-direction: column; gap: 8px; }
+.overview-item { padding: 14px; border-radius: 12px; background: #fff; }
+.ov-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.ov-name { font-size: 15px; font-weight: 500; }
+.ov-pts { font-size: 13px; font-weight: 600; color: #007aff; }
+.ov-bar-wrap { height: 5px; background: #e5e5ea; border-radius: 3px; margin-bottom: 6px; }
+.ov-bar { height: 5px; background: #34c759; border-radius: 3px; }
+.ov-meta { font-size: 12px; color: #6e6e73; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px; }
+.kasse-card { margin-top: 16px; background: #fff; border-radius: 12px; padding: 16px; }
+.kasse-amount { font-size: 32px; font-weight: 700; }
+.kasse-sub { font-size: 13px; color: #6e6e73; margin-top: 4px; }
+.person-mgmt { display: flex; flex-direction: column; gap: 6px; }
+.person-item { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #fff; }
+.person-item > span { flex: 1; font-size: 15px; }
+.person-meta { font-size: 12px; color: #6e6e73; display: flex; gap: 8px; }
+.del-btn { color: #c7c7cc; background: none; border: none; cursor: pointer; padding: 4px 8px; font-size: 20px; }
+.add-person-row { display: flex; gap: 8px; margin-bottom: 14px; }
+.add-person-row input { flex: 1; font-size: 15px; padding: 10px 12px; border: 0.5px solid rgba(0,0,0,0.2); border-radius: 10px; background: #fff; color: #1c1c1e; font-family: inherit; }
+.empty { font-size: 14px; color: #c7c7cc; text-align: center; padding: 40px 0; }
+.year-box { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+.year-box h3 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+.year-box p { font-size: 13px; color: #6e6e73; margin-bottom: 14px; line-height: 1.5; }
+.year-label { display: inline-block; font-size: 12px; font-weight: 600; color: #fff; background: #007aff; border-radius: 6px; padding: 2px 8px; margin-bottom: 10px; }
+.divider { height: 0.5px; background: rgba(0,0,0,0.08); margin: 16px 0; }
+.ev-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 0.5px solid rgba(0,0,0,0.06); font-size: 14px; }
+
+@media (prefers-color-scheme: dark) {
+  body { background: #1c1c1e; color: #fff; }
+  .header { background: #2c2c2e; border-bottom-color: rgba(255,255,255,0.1); }
+  .tabs { background: #2c2c2e; border-bottom-color: rgba(255,255,255,0.1); }
+  .event-select, .btn-sm { background: #2c2c2e; color: #fff; border-color: rgba(255,255,255,0.15); }
+  .tab { color: #8e8e93; }
+  .stat, .swipe-hint, .card-form, .overview-item, .kasse-card, .person-item, .year-box { background: #2c2c2e; }
+  .card-form input, .add-person-row input { background: #3a3a3c; color: #fff; border-color: rgba(255,255,255,0.1); }
+  .person-card { background: #2c2c2e; border-color: transparent; }
+  .person-card.present { background: #0d2b16; border-color: #34c759; }
+  .person-card.absent  { background: #2b0d0d; border-color: #ff3b30; }
+  .person-card.excused { background: #2b2000; border-color: #ff9500; }
+  .person-card.present .person-name { color: #4cd964; }
+  .person-card.absent  .person-name { color: #ff6b6b; }
+  .person-card.excused .person-name { color: #ffb340; }
+  .person-name { color: #fff; }
+  .avatar { background: #3a3a3c; color: #8e8e93; }
+  .ov-bar-wrap { background: #3a3a3c; }
+  .section-title { color: #8e8e93; }
+  .ov-name, .person-item > span { color: #fff; }
+  .filter-btn { background: #2c2c2e; color: #8e8e93; border-color: rgba(255,255,255,0.15); }
+  .act-btn { background: rgba(44,44,46,0.95); color: #8e8e93; border-color: rgba(255,255,255,0.12); }
+  .act-btn.abmeld { color: #ff9500; }
+  .add-person-row input { background: #2c2c2e; color: #fff; border-color: rgba(255,255,255,0.15); }
+  .ev-row { border-bottom-color: rgba(255,255,255,0.07); }
+  .divider { background: rgba(255,255,255,0.08); }
+  .year-box h3 { color: #fff; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>Cevi Jungschar</h1>
+    <div class="sub" id="header-sub">Anwesenheit, Punkte & Bussen</div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('anlass')">Anlass</button>
+    <button class="tab" onclick="switchTab('uebersicht')">Übersicht</button>
+    <button class="tab" onclick="switchTab('leitende')">Leitende</button>
+    <button class="tab" onclick="switchTab('jahresende')">Jahresende</button>
+  </div>
+  <div id="tab-anlass" class="section"></div>
+  <div id="tab-uebersicht" class="section" style="display:none"></div>
+  <div id="tab-leitende" class="section" style="display:none"></div>
+  <div id="tab-jahresende" class="section" style="display:none"></div>
+</div>
+
+<script>
+const STORAGE_KEY = 'cevi_v5';
+const DEFAULT_PERSONS = [{id:1,name:"Ewok"},{id:2,name:"Fiore"},{id:3,name:"Pixel"},{id:4,name:"Tweet"},{id:5,name:"Apple"},{id:6,name:"Joker"},{id:7,name:"Supra"},{id:8,name:"Knorrli"},{id:9,name:"Sprudel"},{id:10,name:"Facklä"},{id:11,name:"Spica"},{id:12,name:"Honu"},{id:13,name:"Bulin"},{id:14,name:"Mogli"},{id:15,name:"Thales"},{id:16,name:"Maschena"},{id:17,name:"Hobel"},{id:18,name:"Nayru"},{id:19,name:"Tiki"},{id:20,name:"Litschi"},{id:21,name:"Tofulu"},{id:22,name:"Iisbäär"},{id:23,name:"Tarih"},{id:24,name:"Ley"},{id:25,name:"Scipio"},{id:26,name:"Link"},{id:27,name:"Juice"},{id:28,name:"Mento"},{id:29,name:"Capri"},{id:30,name:"Lupo"},{id:31,name:"Muj"},{id:32,name:"Tic-Tac"},{id:33,name:"Fijuri"},{id:34,name:"Kuori"},{id:35,name:"Maimuna"},{id:36,name:"Luyu"},{id:37,name:"Maki"},{id:38,name:"Pfupf"},{id:39,name:"Tiramisu"},{id:40,name:"Petrol"},{id:41,name:"Twister"},{id:42,name:"Gaucho"},{id:43,name:"Pirol"},{id:44,name:"Cheeky"},{id:45,name:"Fix"},{id:46,name:"Piuma"},{id:47,name:"Popeye"},{id:48,name:"Yasiri"},{id:49,name:"Astra"},{id:50,name:"Quoody"},{id:51,name:"Flupo"},{id:52,name:"Flash"},{id:53,name:"Kajuki"},{id:54,name:"Koala"},{id:55,name:"Taiyou"},{id:56,name:"Zippo"},{id:57,name:"Kiku"},{id:58,name:"Wurzlä"},{id:59,name:"Plitsch"},{id:60,name:"Arashi"},{id:61,name:"Fox"}];
+
+let state = loadState() || {
+  persons: DEFAULT_PERSONS,
+  events: [],
+  attendance: {},
+  activeEvent: null,
+  nextPersonId: 62,
+  nextEventId: 1,
+  tab: 'anlass',
+  bussenBetrag: 5,
+  filter: 'all',
+  currentYear: new Date().getFullYear()
+};
+
+if (!state.currentYear) { state.currentYear = new Date().getFullYear(); saveState(); }
+
+function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e) {} }
+function loadState() { try { const s = localStorage.getItem(STORAGE_KEY); return s ? JSON.parse(s) : null; } catch(e) { return null; } }
+function initials(n) { return n.split(' ').map(w=>w[0]||'').join('').toUpperCase().slice(0,2); }
+
+function switchTab(t) {
+  state.tab = t;
+  ['anlass','uebersicht','leitende','jahresende'].forEach((name,i) => {
+    document.querySelectorAll('.tab')[i].classList.toggle('active', name===t);
+    document.getElementById('tab-'+name).style.display = name===t ? 'block' : 'none';
+  });
+  render();
+}
+
+// ── Status helpers ─────────────────────────────────────────────
+function getStatus(evId, pId) { return state.attendance[evId+'-'+pId] || 'open'; }
+function setStatus(evId, pId, s) { state.attendance[evId+'-'+pId] = s; saveState(); }
+function totalBussenFor(p) { return state.events.filter(e => getStatus(e.id,p.id)==='absent').length; }
+function totalPointsFor(p) { return state.events.filter(e=>getStatus(e.id,p.id)==='present').reduce((s,e)=>s+(e.points||1),0); }
+function totalExcusedFor(p) { return state.events.filter(e=>getStatus(e.id,p.id)==='excused').length; }
+
+// ── Swipe ──────────────────────────────────────────────────────
+const THRESHOLD = 75;
+function attachSwipe(wrapper, personId) {
+  const card = wrapper.querySelector('.person-card');
+  const bgL  = wrapper.querySelector('.swipe-bg-left');
+  const bgR  = wrapper.querySelector('.swipe-bg-right');
+  let sx, sy, dx=0, active=false, locked=false, horiz=false;
+  function start(x,y) { sx=x; sy=y; dx=0; active=true; locked=false; horiz=false; card.classList.remove('snap'); }
+  function move(x,y) {
+    if (!active) return;
+    const cx=x-sx, cy=y-sy;
+    if (!locked) { if(Math.abs(cx)<5&&Math.abs(cy)<5) return; horiz=Math.abs(cx)>Math.abs(cy); locked=true; }
+    if (!horiz) { active=false; return; }
+    dx=cx; card.style.transform=`translateX(${dx}px)`;
+    const r=Math.min(Math.abs(dx)/THRESHOLD,1);
+    if(dx>0){bgL.style.opacity=r;bgR.style.opacity=0;}else{bgR.style.opacity=r;bgL.style.opacity=0;}
+  }
+  function end() {
+    if (!active) return; active=false;
+    bgL.style.opacity=0; bgR.style.opacity=0; card.classList.add('snap');
+    if (Math.abs(dx)>=THRESHOLD) {
+      const prev=getStatus(state.activeEvent,personId);
+      const swiped=dx>0?'present':'absent';
+      setStatus(state.activeEvent,personId,prev===swiped?'open':swiped);
+      card.style.transform=''; setTimeout(renderAnlass,30);
+    } else { card.style.transform=''; }
+  }
+  wrapper.addEventListener('touchstart',e=>{const t=e.touches[0];start(t.clientX,t.clientY);},{passive:true});
+  wrapper.addEventListener('touchmove',e=>{const t=e.touches[0];move(t.clientX,t.clientY);if(horiz&&locked)e.preventDefault();},{passive:false});
+  wrapper.addEventListener('touchend',end);
+  wrapper.addEventListener('mousedown',e=>start(e.clientX,e.clientY));
+  window.addEventListener('mousemove',e=>{if(active)move(e.clientX,e.clientY);});
+  window.addEventListener('mouseup',()=>{if(active)end();});
+}
+
+// ── Render Anlass ──────────────────────────────────────────────
+function renderAnlass() {
+  const c = document.getElementById('tab-anlass');
+  if (!state.events.length) { c.innerHTML=`<div class="empty">Noch kein Anlass erstellt.</div>${newEventFormHTML()}`; return; }
+  if (!state.activeEvent||!state.events.find(e=>e.id===state.activeEvent)) state.activeEvent=state.events[state.events.length-1].id;
+  const evId=state.activeEvent; const f=state.filter||'all';
+  const counts={present:0,absent:0,excused:0,open:0};
+  state.persons.forEach(p=>counts[getStatus(evId,p.id)]++);
+  const filtered=state.persons.filter(p=>f==='all'||getStatus(evId,p.id)===f);
+  let html=`
+    <div class="event-bar">
+      <select class="event-select" onchange="state.activeEvent=parseInt(this.value);saveState();renderAnlass()">
+        ${state.events.map(e=>`<option value="${e.id}"${e.id===evId?' selected':''}>${e.name}</option>`).join('')}
+      </select>
+      <button class="btn-sm" onclick="toggleAddEvent()">+ Anlass</button>
+    </div>
+    <div id="add-event-area"></div>
+    <div class="stats-row">
+      <div class="stat"><div class="stat-val" style="color:#34c759">${counts.present}</div><div class="stat-lbl">Anwesend</div></div>
+      <div class="stat"><div class="stat-val" style="color:#ff9500">${counts.excused}</div><div class="stat-lbl">Abgemeldet</div></div>
+      <div class="stat"><div class="stat-val" style="color:#ff3b30">${counts.absent}</div><div class="stat-lbl">Bussen</div></div>
+      <div class="stat"><div class="stat-val" style="color:#8e8e93">${counts.open}</div><div class="stat-lbl">Offen</div></div>
+    </div>
+    <div class="swipe-hint"><span>👈 links = Busse</span><span>rechts = Anwesend 👉</span></div>
+    <div class="filter-row">
+      <button class="filter-btn ${f==='all'?'active':''}" onclick="state.filter='all';saveState();renderAnlass()">Alle (${state.persons.length})</button>
+      <button class="filter-btn ${f==='open'?'active':''}" onclick="state.filter='open';saveState();renderAnlass()">Offen (${counts.open})</button>
+      <button class="filter-btn ${f==='present'?'active':''}" onclick="state.filter='present';saveState();renderAnlass()">Anwesend (${counts.present})</button>
+      <button class="filter-btn ${f==='excused'?'active':''}" onclick="state.filter='excused';saveState();renderAnlass()">Abgemeldet (${counts.excused})</button>
+      <button class="filter-btn ${f==='absent'?'active':''}" onclick="state.filter='absent';saveState();renderAnlass()">Bussen (${counts.absent})</button>
+    </div>
+    <div class="person-list">`;
+  filtered.forEach(p=>{
+    const st=getStatus(evId,p.id);
+    const icon=st==='present'?'✓':st==='absent'?'✗':st==='excused'?'○':'·';
+    const bussen=totalBussenFor(p);
+    html+=`<div class="swipe-wrapper" id="sw-${p.id}">
+        <div class="swipe-bg-left">✓</div>
+        <div class="swipe-bg-right">✗</div>
+        <div class="person-card ${st}">
+          <div class="avatar">${initials(p.name)}</div>
+          <span class="person-name">${p.name}</span>
+          ${bussen>0?`<span class="busse-badge">${bussen}×</span>`:''}
+          <div class="card-actions">
+            ${st==='open'
+              ?`<button class="act-btn abmeld" onclick="event.stopPropagation();setStatusUI(${p.id},'excused')">Abmeld.</button>`
+              :`<button class="act-btn" onclick="event.stopPropagation();setStatusUI(${p.id},'open')">↺</button>`}
+          </div>
+          <span class="person-status">${icon}</span>
+        </div>
+      </div>`;
+  });
+  html+=`</div>`;
+  c.innerHTML=html;
+  filtered.forEach(p=>{const el=document.getElementById('sw-'+p.id);if(el)attachSwipe(el,p.id);});
+}
+
+function setStatusUI(pId,s){setStatus(state.activeEvent,pId,s);renderAnlass();}
+
+function newEventFormHTML(){
+  return `<div class="section-title" style="margin-top:16px">Neuer Anlass</div>
+    <div class="card-form">
+      <label>Name</label><input id="new-ev-name" type="text" placeholder="z.B. Hausputz 15.6." />
+      <label>Punkte für Anwesenheit</label><input id="new-ev-pts" type="number" value="1" min="1" max="10" />
+      <button class="btn-primary" onclick="addEvent()">Anlass erstellen</button>
+    </div>`;
+}
+function toggleAddEvent(){
+  const a=document.getElementById('add-event-area');
+  if(a.innerHTML){a.innerHTML='';return;}
+  a.innerHTML=`<div class="card-form" style="margin-bottom:14px">
+    <div class="form-row">
+      <div><label>Name</label><input id="new-ev-name" type="text" placeholder="z.B. Hausputz" /></div>
+      <div style="max-width:90px"><label>Punkte</label><input id="new-ev-pts" type="number" value="1" min="1" max="10" /></div>
+    </div>
+    <button class="btn-primary" onclick="addEvent()">Anlass erstellen</button>
+  </div>`;
+  document.getElementById('new-ev-name').focus();
+}
+async function addEvent(){
+  const n=document.getElementById('new-ev-name'); const pp=document.getElementById('new-ev-pts');
+  const name=(n?n.value:'').trim(); const points=parseInt(pp?pp.value:1)||1;
+  if(!name)return;
+  const btn=document.querySelector('#add-event-area .btn-primary');
+  if(btn){btn.textContent='KI kategorisiert…';btn.disabled=true;}
+  let category='Sonstiges';
+  try {
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',max_tokens:20,
+        system:'Du kategorisierst Anlaesse einer Schweizer Jungschar (Cevi) in genau eine dieser Kategorien: Reinigung | Lager | Sitzung | Ausflug | Leitungstreffen | Vorbereitung | Anlass | Sonstiges. Antworte NUR mit dem Kategorienamen, ohne Erklaerung.',
+        messages:[{role:'user',content:'Anlassname: "'+name+'"'}]
+      })
+    });
+    const data=await res.json();
+    const raw=(data.content?.[0]?.text||'').trim().replace(/[^a-zA-ZäöüÄÖÜ]/g,'');
+    const valid=['Reinigung','Lager','Sitzung','Ausflug','Leitungstreffen','Vorbereitung','Anlass','Sonstiges'];
+    if(valid.includes(raw))category=raw;
+  } catch(e){ category='Sonstiges'; }
+  state.events.push({id:state.nextEventId++,name,points,category,date:new Date().toISOString().slice(0,10)});
+  state.activeEvent=state.events[state.events.length-1].id;
+  saveState(); renderAnlass();
+}
+
+// ── Render Übersicht ───────────────────────────────────────────
+function renderUebersicht(){
+  const c=document.getElementById('tab-uebersicht');
+  if(!state.persons.length){c.innerHTML=`<div class="empty">Noch keine Leitenden.</div>`;return;}
+  const total=state.events.length;
+  const totalBussen=state.persons.reduce((s,p)=>s+totalBussenFor(p),0);
+  let html=`<div class="section-title">Rangliste ${state.currentYear}</div><div class="overview-list">`;
+  state.persons.slice().sort((a,b)=>totalPointsFor(b)-totalPointsFor(a)).forEach(p=>{
+    const attended=state.events.filter(e=>getStatus(e.id,p.id)==='present').length;
+    const excused=totalExcusedFor(p); const bussen=totalBussenFor(p); const pts=totalPointsFor(p);
+    const pct=total?Math.round(attended/total*100):0;
+    html+=`<div class="overview-item">
+      <div class="ov-header"><div class="ov-name">${p.name}</div><div class="ov-pts">${pts} Pt.</div></div>
+      <div class="ov-bar-wrap"><div class="ov-bar" style="width:${pct}%"></div></div>
+      <div class="ov-meta">
+        <span>${attended}/${total} Anlässe (${pct}%)</span>
+        <span>${excused>0?`${excused}× abgem. · `:''}${bussen>0?`<span style="color:#ff3b30;font-weight:500">${bussen} Busse = CHF ${bussen*state.bussenBetrag}.–</span>`:'<span style="color:#34c759">keine Bussen</span>'}</span>
+      </div>
+    </div>`;
+  });
+  html+=`</div>
+    <div class="kasse-card">
+      <div class="section-title">Busskasse</div>
+      <div class="kasse-amount">CHF ${totalBussen*state.bussenBetrag}.–</div>
+      <div class="kasse-sub">${totalBussen} Bussen × CHF ${state.bussenBetrag}.–</div>
+    </div>
+    <div class="kasse-card" style="margin-top:10px">
+      <div class="section-title">Anlässe & Punkte</div>
+      ${state.events.length
+        ?state.events.map(e=>{const col=catColor(e.category||'Sonstiges');return`<div class="ev-row"><span>${e.name} <span style="font-size:10px;color:${col};background:${col}22;padding:1px 6px;border-radius:8px;font-weight:600">${e.category||'Sonstiges'}</span></span><span style="color:#007aff;font-weight:500">${e.points||1} Pt.</span></div>`;}).join('')
+        :'<div class="empty" style="padding:12px 0">Noch keine Anlässe.</div>'}
+    </div>`;
+  c.innerHTML=html;
+}
+
+// ── Render Leitende ────────────────────────────────────────────
+function renderLeitende(){
+  const c=document.getElementById('tab-leitende');
+  let html=`
+    <div class="section-title">Person hinzufügen</div>
+    <div class="add-person-row">
+      <input id="new-person" type="text" placeholder="Ceviname" />
+      <button class="btn-sm" onclick="addPerson()">Hinzu</button>
+    </div>
+    <div class="section-title">Bussenbetrag</div>
+    <div class="card-form" style="margin-bottom:14px;display:flex;align-items:center;gap:10px;">
+      <span style="font-size:14px;flex:1;">CHF pro Busse:</span>
+      <input type="number" value="${state.bussenBetrag}" min="1" max="100"
+        style="width:80px;text-align:center;font-size:15px;padding:8px;border:0.5px solid rgba(0,0,0,0.2);border-radius:10px;background:#f2f2f7;font-family:inherit;"
+        oninput="state.bussenBetrag=parseInt(this.value)||5;saveState();" />
+    </div>
+    <div class="section-title">Daten</div>
+    <div class="card-form" style="margin-bottom:14px">
+      <p style="font-size:13px;color:#6e6e73;margin-bottom:10px">Nur Anlässe und Anwesenheiten zurücksetzen (Personenliste bleibt erhalten):</p>
+      <button class="btn-danger" style="margin-top:0" onclick="resetAnlaesse()">Anlässe & Anwesenheiten zurücksetzen</button>
+    </div>
+    <div class="section-title">Leitende (${state.persons.length})</div>
+    <div class="person-mgmt">`;
+  if(!state.persons.length)html+=`<div class="empty">Noch niemand erfasst.</div>`;
+  state.persons.forEach(p=>{
+    html+=`<div class="person-item">
+      <div class="avatar" style="width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0;background:#e5e5ea;color:#6e6e73;">${initials(p.name)}</div>
+      <span>${p.name}</span>
+      <div class="person-meta">
+        <span style="color:#007aff">${totalPointsFor(p)} Pt.</span>
+        ${totalBussenFor(p)>0?`<span style="color:#ff3b30">${totalBussenFor(p)} Busse</span>`:''}
+      </div>
+      <button class="del-btn" onclick="deletePerson(${p.id})">×</button>
+    </div>`;
+  });
+  html+=`</div>`;
+  c.innerHTML=html;
+}
+
+function addPerson(){
+  const inp=document.getElementById('new-person'); const name=inp.value.trim();
+  if(!name)return; state.persons.push({id:state.nextPersonId++,name}); inp.value=''; saveState(); renderLeitende();
+}
+function deletePerson(id){
+  if(!confirm('Person wirklich löschen?'))return;
+  state.persons=state.persons.filter(p=>p.id!==id); saveState(); renderLeitende();
+}
+
+// ── CSV Export ─────────────────────────────────────────────────
+function buildCSV() {
+  const year = state.currentYear;
+  const events = state.events;
+
+  // Header row
+  const evHeaders = events.map(e => `"${e.name} (${e.points||1}Pt)"`).join(';');
+  let csv = `Ceviname;Punkte Total;Anwesend;Abgemeldet;Bussen;CHF Bussen;${evHeaders}\n`;
+
+  // Sort by points desc
+  const sorted = state.persons.slice().sort((a,b)=>totalPointsFor(b)-totalPointsFor(a));
+  sorted.forEach(p => {
+    const pts     = totalPointsFor(p);
+    const present = state.events.filter(e=>getStatus(e.id,p.id)==='present').length;
+    const excused = totalExcusedFor(p);
+    const bussen  = totalBussenFor(p);
+    const chf     = bussen * state.bussenBetrag;
+    const evCols  = events.map(e => {
+      const st = getStatus(e.id, p.id);
+      return st==='present'?'✓' : st==='absent'?'✗' : st==='excused'?'○' : '-';
+    }).join(';');
+    csv += `"${p.name}";${pts};${present};${excused};${bussen};${chf};${evCols}\n`;
+  });
+
+  // Summary footer
+  csv += `\n`;
+  csv += `"Total Bussen";;;;;${state.persons.reduce((s,p)=>s+totalBussenFor(p)*state.bussenBetrag,0)}\n`;
+  csv += `"Anzahl Anlässe";${events.length}\n`;
+  csv += `"Jahr";${year}\n`;
+  return csv;
+}
+
+function exportCSV() {
+  const csv  = buildCSV();
+  const blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8;'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = `cevi_anwesenheit_${state.currentYear}.csv`;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a); URL.revokeObjectURL(url);
+}
+
+function neuesJahr() {
+  const jahr = state.currentYear;
+  const confirm1 = confirm(`Jahr ${jahr} abschliessen?\n\nDie CSV wird zuerst heruntergeladen. Danach werden alle Anlässe und Anwesenheiten zurückgesetzt. Die Personenliste bleibt erhalten.`);
+  if (!confirm1) return;
+
+  // Export first
+  exportCSV();
+
+  // Reset
+  setTimeout(() => {
+    state.events = [];
+    state.attendance = {};
+    state.activeEvent = null;
+    state.filter = 'all';
+    state.currentYear = jahr + 1;
+    saveState();
+    switchTab('anlass');
+    alert(`Neues Jahr ${state.currentYear} gestartet. Die Datei «cevi_anwesenheit_${jahr}.csv» wurde heruntergeladen.`);
+  }, 800);
+}
+
+// ── Render Jahresende ──────────────────────────────────────────
+function catColor(cat){
+  return {Reinigung:'#007aff',Lager:'#34c759',Sitzung:'#ff9500',Ausflug:'#af52de',
+    Leitungstreffen:'#ff2d55',Vorbereitung:'#5ac8fa',Anlass:'#ffcc00',Sonstiges:'#8e8e93'}[cat]||'#8e8e93';
+}
+function renderJahresende() {
+  const c = document.getElementById('tab-jahresende');
+  const total = state.events.length;
+  const totalBussen = state.persons.reduce((s,p)=>s+totalBussenFor(p),0);
+
+  const byPts = state.persons.slice()
+    .sort((a,b)=>totalPointsFor(b)-totalPointsFor(a)).slice(0,10);
+  const byPct = state.persons.slice()
+    .sort((a,b)=>{
+      const pa=total?state.events.filter(e=>getStatus(e.id,a.id)==='present').length/total:0;
+      const pb=total?state.events.filter(e=>getStatus(e.id,b.id)==='present').length/total:0;
+      return pb-pa;
+    }).slice(0,10);
+
+  const cats = {};
+  state.events.forEach(e=>{
+    const cat=e.category||'Sonstiges';
+    if(!cats[cat])cats[cat]={count:0,present:0,possible:0};
+    cats[cat].count++;
+    state.persons.forEach(p=>{
+      cats[cat].possible++;
+      if(getStatus(e.id,p.id)==='present')cats[cat].present++;
+    });
+  });
+
+  function top10Table(list, scoreFn, unit) {
+    if(!list.length) return '<div class="empty" style="padding:12px 0">Keine Daten.</div>';
+    return list.map((p,i)=>{
+      const medal = i===0?'🥇':i===1?'🥈':i===2?'🥉':`${i+1}.`;
+      const score = scoreFn(p);
+      return `<div style="display:flex;align-items:center;padding:7px 0;border-bottom:0.5px solid rgba(0,0,0,0.06)">
+        <span style="font-size:15px;width:30px;flex-shrink:0">${medal}</span>
+        <span style="flex:1;font-size:15px">${p.name}</span>
+        <span style="font-size:14px;font-weight:600;color:#007aff">${score}${unit}</span>
+      </div>`;
+    }).join('');
+  }
+
+  let html = `
+    <div class="year-box">
+      <span class="year-label">${state.currentYear}</span>
+      <h3>Jahresabschluss</h3>
+      <p style="margin-bottom:14px">${total} Anlässe · ${state.persons.length} Leitende · CHF ${totalBussen*state.bussenBetrag}.– Busskasse</p>
+      <button class="btn-export" onclick="exportCSV()">📥 CSV herunterladen</button>
+      <button class="btn-danger" onclick="neuesJahr()">🗓 Jahr abschliessen & neu starten</button>
+    </div>
+
+    <div class="section-title">Top 10 – Punkte</div>
+    <div class="year-box">${top10Table(byPts, p=>totalPointsFor(p), ' Pt.')}</div>
+
+    <div class="section-title">Top 10 – Anwesenheitsquote</div>
+    <div class="year-box">${top10Table(byPct, p=>{
+      const n=state.events.filter(e=>getStatus(e.id,p.id)==='present').length;
+      return total?Math.round(n/total*100):'0';
+    }, '%')}</div>
+
+    <div class="section-title">Anlässe nach Kategorie</div>
+    <div class="year-box">
+      ${Object.keys(cats).length===0
+        ? '<div class="empty" style="padding:12px 0">Noch keine kategorisierten Anlässe.</div>'
+        : Object.entries(cats).sort((a,b)=>b[1].count-a[1].count).map(([cat,d])=>{
+            const avgPct=d.possible?Math.round(d.present/d.possible*100):0;
+            const col=catColor(cat);
+            return `<div style="margin-bottom:14px">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                <span style="font-size:13px;font-weight:600;color:${col};background:${col}22;padding:2px 9px;border-radius:20px">${cat}</span>
+                <span style="font-size:12px;color:#6e6e73">${d.count} Anlass${d.count!==1?'e':''}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px">
+                <div style="flex:1;height:5px;background:#e5e5ea;border-radius:3px">
+                  <div style="height:5px;background:${col};border-radius:3px;width:${avgPct}%"></div>
+                </div>
+                <span style="font-size:12px;color:#6e6e73;width:36px;text-align:right">${avgPct}%</span>
+              </div>
+              <div style="font-size:11px;color:#6e6e73;margin-top:2px">Ø Anwesenheit</div>
+            </div>`;
+          }).join('')
+      }
+    </div>
+
+    <div class="section-title">Alle Anlässe</div>
+    <div class="year-box">
+      ${state.events.length
+        ? state.events.map(e=>{
+            const cat=e.category||'Sonstiges';
+            const col=catColor(cat);
+            const pres=state.persons.filter(p=>getStatus(e.id,p.id)==='present').length;
+            const pct=state.persons.length?Math.round(pres/state.persons.length*100):0;
+            return `<div style="padding:8px 0;border-bottom:0.5px solid rgba(0,0,0,0.06)">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
+                <span style="font-size:14px">${e.name}</span>
+                <span style="font-size:11px;font-weight:600;color:${col};background:${col}22;padding:1px 7px;border-radius:10px">${cat}</span>
+              </div>
+              <div style="display:flex;gap:10px;font-size:12px;color:#6e6e73">
+                <span>${pres}/${state.persons.length} anwesend (${pct}%)</span>
+                <span style="color:#007aff">${e.points||1} Pt.</span>
+              </div>
+            </div>`;
+          }).join('')
+        : '<div class="empty" style="padding:12px 0">Noch keine Anlässe.</div>'
+      }
+    </div>`;
+
+  c.innerHTML = html;
+}
+
+function resetAnlaesse(){
+  if(!confirm('Alle Anlässe und Anwesenheiten löschen? Die Personenliste bleibt erhalten.'))return;
+  state.events=[];
+  state.attendance={};
+  state.activeEvent=null;
+  state.filter='all';
+  saveState();
+  render();
+}
+
+function render() {
+  document.getElementById('header-sub').textContent = `${state.currentYear} · Anwesenheit, Punkte & Bussen`;
+  if (state.tab==='anlass') renderAnlass();
+  else if (state.tab==='uebersicht') renderUebersicht();
+  else if (state.tab==='leitende') renderLeitende();
+  else renderJahresende();
+}
+render();
+</script>
+</body>
+</html>
